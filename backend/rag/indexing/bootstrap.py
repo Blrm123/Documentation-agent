@@ -16,7 +16,7 @@ from rag.config import settings
 from rag.embeddings.embedder import Embedder
 from rag.parsing.dependency_graph import DependencyGraph, DependencyGraphBuilder, GraphPersistence
 from rag.retrieval.keyword_store import KeywordStore
-from rag.retrieval.vector_store import VectorStore
+from rag.retrieval.vector_store_factory import get_vector_store
 from rag.utils import get_logger
 
 logger = get_logger(__name__)
@@ -32,7 +32,7 @@ class BootstrapIndexer:
         repository_path: str,
         repository_name: str,
         commit_sha: str,
-        vector_store: Optional[VectorStore] = None,
+        vector_store=None,
         keyword_store: Optional[KeywordStore] = None,
         chunker: Optional[Chunker] = None,
         embedder: Optional[Embedder] = None,
@@ -41,7 +41,7 @@ class BootstrapIndexer:
         self.repository_name = repository_name
         self.commit_sha = commit_sha
 
-        self.vector_store = vector_store or VectorStore(repository=repository_name)
+        self.vector_store = vector_store or get_vector_store(repository=repository_name)
         self.keyword_store = keyword_store or KeywordStore(repository=repository_name)
         self.chunker = chunker or Chunker()
         self.embedder = embedder or Embedder()
@@ -206,10 +206,30 @@ class BootstrapIndexer:
     def persist(self) -> None:
         """
         Commits all index updates with transaction safety.
+
+        For Pinecone: vectors are already durable in the cloud.  Only the
+        sidecar (full content), BM25, and dependency graph need local saving.
+        For FAISS: the original file-backup transaction logic is used.
         """
         logger.info("Committing bootstrap indexes...")
         persistence = GraphPersistence()
+        is_pinecone = settings.vector_store_backend.strip().lower() == "pinecone"
 
+        if is_pinecone:
+            # Pinecone backend — vectors are already in the cloud.
+            # Save the sidecar (full chunk content) + BM25 + dependency graph.
+            try:
+                self.vector_store.save()     # writes local JSON sidecar
+                self.keyword_store.save()
+                if self._graph:
+                    persistence.save(self._graph)
+                logger.info("Bootstrap persisted (Pinecone sidecar + BM25 + graph).")
+            except Exception as e:
+                logger.error("Failed to persist Pinecone bootstrap data: %s", e)
+                raise RuntimeError(f"Bootstrap persist failed: {e}") from e
+            return
+
+        # FAISS backend — use transactional file backup.
         paths_to_backup = [
             self.vector_store.index_path,
             self.vector_store.metadata_path,

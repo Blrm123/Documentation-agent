@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 
 from agents.understanding.understanding_agent import UnderstandingAgent
 from agents.memory.shared_memory import SharedMemory, RepositoryInfo, RepositoryMetadata, LanguageStat
-from rag.rag import RAGService, RetrievalResult
+from services.rag_service import RAGService, _RetrievalResult as RetrievalResult
 
 
 # ---------------------------------------------------------------------------

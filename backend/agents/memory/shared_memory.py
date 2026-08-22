@@ -153,6 +153,27 @@ class RepositoryUnderstanding:
 
 
 # ---------------------------------------------------------------------------
+# Section 3b — Documentation Plan  (Documentation Planning Agent writes this)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class DocumentationPlan:
+    """
+    Dynamic documentation execution strategy produced by Documentation Planning Agent.
+    """
+
+    folder_classifications: dict[str, str] = field(default_factory=dict)
+    repository_docs: list[str] = field(default_factory=lambda: [
+        "README.md", "ARCHITECTURE.md", "CHANGELOG.md", "SYSTEM_OVERVIEW.md"
+    ])
+    module_docs: list[str] = field(default_factory=list)
+    file_docs: list[str] = field(default_factory=list)
+    reports: list[str] = field(default_factory=lambda: [
+        "dependency", "quality", "complexity", "coverage", "health", "security", "dead_code", "circular_deps"
+    ])
+
+
+# ---------------------------------------------------------------------------
 # Section 4 — Generated Documentation  (Documentation Agent writes this)
 # ---------------------------------------------------------------------------
 
@@ -170,16 +191,47 @@ class GeneratedDocumentation:
             Each value is a complete Markdown document describing that file.
     """
 
-    # Per-file docs: {relative_file_path: markdown_content}
+    readme: str = ""
+    architecture: str = ""
+    api: str = ""
+    installation: str = ""
+    developer_guide: str = ""
+    folder_guide: str = ""
+    workflow_guide: str = ""
+    configuration_guide: str = ""
+    changelog: str = ""
+    system_overview: str = ""
     file_docs: dict[str, str] = field(default_factory=dict)
 
     def all_documents(self) -> dict[str, str]:
-        """Return all non-empty per-file documents as a {file_path: content} dict.
-
-        Returns:
-            dict[str, str]: Mapping of relative file path to Markdown content.
-        """
-        return {path: content for path, content in self.file_docs.items() if content}
+        """Return all non-empty documents as a {doc_name: content} dict."""
+        docs = {}
+        if self.readme:
+            docs["README"] = self.readme
+        if self.architecture:
+            docs["Architecture"] = self.architecture
+        if self.api:
+            docs["API"] = self.api
+        if self.installation:
+            docs["Installation"] = self.installation
+        if self.developer_guide:
+            docs["Developer Guide"] = self.developer_guide
+        if self.folder_guide:
+            docs["Folder Structure"] = self.folder_guide
+        if self.workflow_guide:
+            docs["Workflow"] = self.workflow_guide
+        if self.configuration_guide:
+            docs["Configuration"] = self.configuration_guide
+        
+        if not docs:
+            if self.changelog:
+                docs["CHANGELOG.md"] = self.changelog
+            if self.system_overview:
+                docs["SYSTEM_OVERVIEW.md"] = self.system_overview
+            for path, content in self.file_docs.items():
+                if content:
+                    docs[path] = content
+        return docs
 
 
 
@@ -276,6 +328,7 @@ class SharedMemory:
         repository:      Identity information supplied at initialization.
         metadata:        Populated by the Preprocessing Agent.
         understanding:   Populated by the Understanding Agent.
+        plan:            Populated by the Documentation Planning Agent.
         documentation:   Populated by the Documentation Agent; revised by Revision.
         validation:      Populated by the Validation Agent.
         revision:        Populated by the Revision Agent.
@@ -285,6 +338,7 @@ class SharedMemory:
     repository: RepositoryInfo = field(default_factory=RepositoryInfo)
     metadata: RepositoryMetadata = field(default_factory=RepositoryMetadata)
     understanding: RepositoryUnderstanding = field(default_factory=RepositoryUnderstanding)
+    plan: DocumentationPlan = field(default_factory=DocumentationPlan)
     documentation: GeneratedDocumentation = field(default_factory=GeneratedDocumentation)
     validation: ValidationReport = field(default_factory=ValidationReport)
     revision: RevisionHistory = field(default_factory=RevisionHistory)

@@ -7,7 +7,9 @@ safe defaults.
 
 from pathlib import Path
 
+# pyrefly: ignore [missing-import]
 from pydantic import AliasChoices, Field
+# pyrefly: ignore [missing-import]
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,7 +28,7 @@ class RAGSettings(BaseSettings):
 
     llm_provider: str = Field(
         default="groq",
-        description="LLM provider for semantic query refinement (groq, ollama, grok).",
+        description="LLM provider for semantic query refinement (groq, gemini, ollama, grok).",
     )
 
     llm_model: str = Field(
@@ -59,6 +61,20 @@ class RAGSettings(BaseSettings):
         default="llama-3.3-70b-versatile",
         validation_alias=AliasChoices("RAG_GROQ_MODEL", "LLM_MODEL"),
         description="Groq model for semantic query refinement.",
+    )
+
+    # Gemini API key for RAG semantic query refinement.
+    # Falls back to the main app's GEMINI_API_KEY when not set separately.
+    gemini_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("RAG_GEMINI_API_KEY", "GEMINI_API_KEY"),
+        description="Google Gemini API key for RAG semantic query refinement.",
+    )
+
+    gemini_model: str = Field(
+        default="gemini-1.5-flash",
+        validation_alias=AliasChoices("RAG_GEMINI_MODEL", "LLM_MODEL"),
+        description="Gemini model for RAG semantic query refinement.",
     )
 
     ollama_base_url: str = Field(
@@ -288,6 +304,45 @@ class RAGSettings(BaseSettings):
         default=4,
         ge=1,
         description="Maximum number of worker threads.",
+    )
+
+    # Vector Store Backend
+
+    vector_store_backend: str = Field(
+        default="faiss",
+        validation_alias=AliasChoices(
+            "RAG_VECTOR_STORE_BACKEND",
+            "VECTOR_STORE_BACKEND",
+        ),
+        description=(
+            "Vector store backend to use. "
+            "'pinecone' for cloud-hosted Pinecone (per-repo namespaces), "
+            "'faiss' for local FAISS file index."
+        ),
+    )
+
+    # Pinecone
+
+    pinecone_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("PINECONE_API_KEY", "RAG_PINECONE_API_KEY"),
+        description="Pinecone API key.",
+    )
+
+    pinecone_index_name: str = Field(
+        default="code-rag",
+        validation_alias=AliasChoices(
+            "PINECONE_INDEX_NAME",
+            "RAG_PINECONE_INDEX_NAME",
+        ),
+        description="Name of the Pinecone index to use.",
+    )
+
+    pinecone_upsert_batch_size: int = Field(
+        default=100,
+        ge=1,
+        le=1000,
+        description="Number of vectors per Pinecone upsert batch.",
     )
 
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import RepoCard from "@/components/RepoCard";
+import KnowledgeBasePanel from "@/components/KnowledgeBasePanel";
 import { Repo } from "@/types";
 
 export default function ReposPage() {
@@ -78,6 +79,12 @@ export default function ReposPage() {
           <RepoCard key={r.id} repo={r} />
         ))}
       </div>
+
+      {/* Divider */}
+      <hr className="border-border" />
+
+      {/* Knowledge Base — shows repos with real Pinecone embeddings */}
+      <KnowledgeBasePanel />
     </div>
   );
 }

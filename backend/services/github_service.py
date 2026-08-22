@@ -70,7 +70,7 @@ class GitHubService:
         parser_service: ParserService,
         workflow_service: WorkflowService,
         repository_service: RepositoryService,
-        coordinator,
+        coordinator=None,
         github_secret: str = "",
         rag_service=None,
     ) -> None:
@@ -221,22 +221,22 @@ class GitHubService:
                  )
 
              # Step 6 – Trigger agentic AI workflow to generate documentation
-             logger.info("Triggering Agentic AI documentation workflow")
-             summary = self._coordinator.start_workflow(
-                 repository_name=payload.repository.full_name,
-                 repository_path=local_path,
-                 branch=payload.branch,
-                 commit_sha=payload.after,
-                 workflow_id=state.workflow_id,
-                 added_files=parsed.added_files,
-                 modified_files=parsed.modified_files,
-                 author=parsed.author,
-                 push_timestamp=parsed.commit_timestamp,
-                 context_package=context_package,
-             )
+             if self._coordinator is not None:
+                 summary = self._coordinator.start_workflow(
+                     repository_name=payload.repository.full_name,
+                     repository_path=local_path,
+                     branch=payload.branch,
+                     commit_sha=payload.after,
+                     workflow_id=state.workflow_id,
+                     added_files=parsed.added_files,
+                     modified_files=parsed.modified_files,
+                     author=parsed.author,
+                     push_timestamp=parsed.commit_timestamp,
+                     context_package=context_package,
+                 )
 
-             if summary.status != "COMPLETED":
-                 raise RuntimeError(summary.error_message or "Agentic workflow failed")
+                 if summary and summary.status != "COMPLETED":
+                     raise RuntimeError(summary.error_message or "Agentic workflow failed")
 
              # Step 7 – Mark webhook workflow as completed
              self._workflow_service.complete_workflow(state)

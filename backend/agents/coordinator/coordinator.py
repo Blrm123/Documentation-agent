@@ -224,6 +224,7 @@ class Coordinator:
         # --- Register nodes (one per agent) ---
         builder.add_node("preprocessing", self._preprocessing_node)
         builder.add_node("understanding",  self._understanding_node)
+        builder.add_node("planner",        self._planner_node)
         builder.add_node("documentation",  self._documentation_node)
         builder.add_node("validation",     self._validation_node)
         builder.add_node("revision",       self._revision_node)
@@ -234,7 +235,8 @@ class Coordinator:
 
         # --- Linear edges (fixed order) ---
         builder.add_edge("preprocessing", "understanding")
-        builder.add_edge("understanding",  "documentation")
+        builder.add_edge("understanding",  "planner")
+        builder.add_edge("planner",        "documentation")
         builder.add_edge("documentation",  "validation")
 
         # --- Conditional edge: after validation ---
@@ -321,6 +323,12 @@ class Coordinator:
         """LangGraph node: run UnderstandingAgent."""
         return self._run_node(state, AgentName.UNDERSTANDING, self._understanding)
 
+    def _planner_node(self, state: PipelineState) -> dict:
+        """LangGraph node: run DocumentationPlanningAgent."""
+        from agents.documentation.planner_agent import DocumentationPlanningAgent
+        planner = DocumentationPlanningAgent()
+        return self._run_node(state, AgentName.DOCUMENTATION, planner)
+
     def _documentation_node(self, state: PipelineState) -> dict:
         """LangGraph node: run DocumentationAgent."""
         return self._run_node(state, AgentName.DOCUMENTATION, self._documentation)
@@ -394,7 +402,10 @@ class Coordinator:
             start = time.monotonic()
             try:
                 last_result = agent.run(shared_memory)
-                last_result.execution_time = time.monotonic() - start
+                if last_result is None:
+                    last_result = AgentResult(success=True, message=f"{agent_name.value} completed", execution_time=time.monotonic() - start)
+                else:
+                    last_result.execution_time = time.monotonic() - start
             except Exception as exc:
                 duration = time.monotonic() - start
                 logger.exception(

@@ -12,7 +12,7 @@ from typing import Any, Optional
 from rag.pipeline.incremental_pipeline import IncrementalPipeline
 from rag.pipeline.retrieval_pipeline import RetrievalPipeline
 from rag.retrieval.keyword_store import KeywordStore
-from rag.retrieval.vector_store import VectorStore
+from rag.retrieval.vector_store_factory import get_vector_store
 from rag.schemas.context import ContextPackage
 from rag.utils import get_logger
 
@@ -28,12 +28,12 @@ class RAGPipeline:
         self,
         repository_path: str,
         repository_name: str,
-        vector_store: Optional[VectorStore] = None,
+        vector_store=None,
         keyword_store: Optional[KeywordStore] = None,
     ) -> None:
         self.repository_path = repository_path
         self.repository_name = repository_name
-        self.vector_store = vector_store or VectorStore(repository=repository_name)
+        self.vector_store = vector_store or get_vector_store(repository=repository_name)
         self.keyword_store = keyword_store or KeywordStore(repository=repository_name)
         self._stats: dict[str, Any] = {}
 

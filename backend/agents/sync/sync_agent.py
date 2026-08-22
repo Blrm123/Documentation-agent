@@ -122,7 +122,7 @@ class SyncAgent:
         repo_name = shared_memory.repository.full_name or shared_memory.repository.name
         logger.info("Sync started: %s", repo_name)
 
-        file_docs = shared_memory.documentation.file_docs
+        file_docs = shared_memory.documentation.all_documents()
 
         if not file_docs:
             return AgentResult(
@@ -260,4 +260,6 @@ class SyncAgent:
         """
         # Normalise separators so both / and \ work on any OS
         normalised = src_path.replace("\\", "/")
-        return repo_output_dir / (normalised + ".md")
+        if not normalised.endswith(".md"):
+            return repo_output_dir / normalised / f"{normalised}.md"
+        return repo_output_dir / normalised

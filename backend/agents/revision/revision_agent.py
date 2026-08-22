@@ -239,19 +239,21 @@ class RevisionAgent:
     # ------------------------------------------------------------------
 
     def _apply_rule_based_fixes(self, shared_memory: SharedMemory) -> None:
-        """Apply deterministic formatting fixes to all file docs.
+        """Apply deterministic formatting fixes to all documents."""
+        docs = shared_memory.documentation
+        if docs.readme:
+            docs.readme = self._apply_formatting_rules(docs.readme)
+        if docs.architecture:
+            docs.architecture = self._apply_formatting_rules(docs.architecture)
+        if docs.changelog:
+            docs.changelog = self._apply_formatting_rules(docs.changelog)
+        if docs.system_overview:
+            docs.system_overview = self._apply_formatting_rules(docs.system_overview)
 
-        These fixes are always applied regardless of LLM availability:
-        - Balance code fences.
-        - Remove multiple consecutive blank lines.
-
-        Args:
-            shared_memory: Shared memory containing documentation.
-        """
-        for file_path, content in list(shared_memory.documentation.file_docs.items()):
+        for file_path, content in list(docs.file_docs.items()):
             fixed = self._apply_formatting_rules(content)
             if fixed != content:
-                shared_memory.documentation.file_docs[file_path] = fixed
+                docs.file_docs[file_path] = fixed
 
     @staticmethod
     def _apply_formatting_rules(content: str) -> str:

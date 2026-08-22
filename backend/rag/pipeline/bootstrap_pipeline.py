@@ -10,7 +10,7 @@ from typing import Any, Optional
 
 from rag.indexing.bootstrap import BootstrapIndexer
 from rag.retrieval.keyword_store import KeywordStore
-from rag.retrieval.vector_store import VectorStore
+from rag.retrieval.vector_store_factory import get_vector_store
 from rag.utils import get_logger
 
 logger = get_logger(__name__)
@@ -26,7 +26,7 @@ class BootstrapPipeline:
         repository_path: str,
         repository_name: str,
         commit_sha: str,
-        vector_store: Optional[VectorStore] = None,
+        vector_store=None,
         keyword_store: Optional[KeywordStore] = None,
     ) -> None:
         self.repository_path = repository_path
@@ -37,7 +37,7 @@ class BootstrapPipeline:
             repository_path=repository_path,
             repository_name=repository_name,
             commit_sha=commit_sha,
-            vector_store=vector_store,
+            vector_store=vector_store or get_vector_store(repository=repository_name),
             keyword_store=keyword_store,
         )
 

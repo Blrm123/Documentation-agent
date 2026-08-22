@@ -134,6 +134,62 @@ class RAGService:
                 "RAGService.index_repository failed (degrading gracefully): %s", exc
             )
 
+    def delete_repository(self, repository_name: str) -> bool:
+        """
+        Completely delete a repository from the RAG knowledge base.
+        Removes cloud vectors (Pinecone) and local sidecar/FAISS storage.
+
+        Args:
+            repository_name: Full repository name (e.g. 'owner/repo').
+
+        Returns:
+            bool: True if successful, False if an error occurred.
+        """
+        import shutil
+        from rag.config.settings import RAGSettings
+
+        logger.info("RAGService: deleting repository '%s' from knowledge base", repository_name)
+        settings = RAGSettings()
+        slug = repository_name.replace("/", "_")
+        success = True
+
+        try:
+            if settings.vector_store_backend == "pinecone":
+                from pinecone import Pinecone  # type: ignore[import-untyped]
+                if settings.pinecone_api_key and settings.pinecone_index_name:
+                    pc = Pinecone(api_key=settings.pinecone_api_key)
+                    index = pc.Index(settings.pinecone_index_name)
+                    # Delete all vectors in this namespace
+                    index.delete(delete_all=True, namespace=repository_name)
+                    logger.info("RAGService: cleared Pinecone namespace '%s'", repository_name)
+
+                # Delete local sidecar
+                sidecar_dir = settings.storage_root / "pinecone" / slug
+                if sidecar_dir.exists():
+                    shutil.rmtree(sidecar_dir, ignore_errors=True)
+
+            else:
+                # FAISS
+                faiss_dir = settings.storage_root / "faiss" / slug
+                if faiss_dir.exists():
+                    shutil.rmtree(faiss_dir, ignore_errors=True)
+                    logger.info("RAGService: deleted FAISS storage for '%s'", repository_name)
+
+            # Also clear BM25 and Dependency Graph caches if they exist
+            bm25_dir = settings.storage_root / "bm25" / slug
+            if bm25_dir.exists():
+                shutil.rmtree(bm25_dir, ignore_errors=True)
+            
+            graph_dir = settings.storage_root / "graphs" / slug
+            if graph_dir.exists():
+                shutil.rmtree(graph_dir, ignore_errors=True)
+
+        except Exception as exc:
+            logger.error("RAGService.delete_repository failed for '%s': %s", repository_name, exc)
+            success = False
+
+        return success
+
     def retrieve(self, query: str, repository_name: Optional[str] = None) -> _RetrievalResult:
         """
         Retrieve relevant code context for a natural-language query.
@@ -164,7 +220,7 @@ class RAGService:
                 query_text=query,
             )
 
-            pipeline = RetrievalPipeline()
+            pipeline = RetrievalPipeline(repository=repo_name)
             context_package = pipeline.retrieve(semantic_query)
 
             if not context_package.has_context:

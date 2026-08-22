@@ -19,7 +19,7 @@ from rag.preprocessing.git_diff import GitDiff
 from rag.preprocessing.query_builder import QueryBuilder
 from rag.preprocessing.semantic_change import SemanticChange
 from rag.retrieval.keyword_store import KeywordStore
-from rag.retrieval.vector_store import VectorStore
+from rag.retrieval.vector_store_factory import get_vector_store
 from rag.schemas.change import SymbolChange, SymbolType
 from rag.schemas.query import SemanticQuery
 from rag.utils import get_logger
@@ -39,7 +39,7 @@ class IncrementalPipeline:
         repository_name: str,
         old_commit_sha: Optional[str],
         new_commit_sha: str,
-        vector_store: Optional[VectorStore] = None,
+        vector_store=None,
         keyword_store: Optional[KeywordStore] = None,
     ) -> None:
         self.repository_path = Path(repository_path)
@@ -47,7 +47,7 @@ class IncrementalPipeline:
         self.old_commit_sha = old_commit_sha
         self.new_commit_sha = new_commit_sha
 
-        self.vector_store = vector_store or VectorStore(repository=repository_name)
+        self.vector_store = vector_store or get_vector_store(repository=repository_name)
         self.keyword_store = keyword_store or KeywordStore(repository=repository_name)
 
     def run(self, workflow_id: Optional[str] = None) -> SemanticQuery:

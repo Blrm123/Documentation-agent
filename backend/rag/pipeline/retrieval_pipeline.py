@@ -14,7 +14,7 @@ from rag.embeddings.embedder import Embedder
 from rag.retrieval.dependency_retriever import DependencyRetriever
 from rag.retrieval.hybrid_retriever import HybridRetriever
 from rag.retrieval.keyword_store import KeywordStore
-from rag.retrieval.vector_store import VectorStore
+from rag.retrieval.vector_store_factory import get_vector_store
 from rag.schemas.context import ContextMetadata, ContextPackage
 from rag.schemas.query import SemanticQuery
 from rag.schemas.retrieval import RetrievalResults
@@ -63,12 +63,15 @@ class RetrievalPipeline:
 
     def __init__(
         self,
-        vector_store: Optional[VectorStore] = None,
+        repository: str = "",
+        vector_store=None,
         keyword_store: Optional[KeywordStore] = None,
         dependency_retriever: Optional[DependencyRetriever] = None,
         embedder: Optional[Embedder] = None,
     ) -> None:
-        self.vector_store = vector_store or VectorStore()
+        # repository is used to scope the vector store to the right namespace
+        self._repository = repository
+        self.vector_store = vector_store or get_vector_store(repository=repository)
         self.keyword_store = keyword_store or KeywordStore()
 
         # Load dependency graph & retriever if not provided

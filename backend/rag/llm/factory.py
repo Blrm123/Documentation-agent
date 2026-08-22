@@ -10,6 +10,8 @@ Supported providers (via RAG_LLM_PROVIDER):
              (secondary, optional). Both fall back to GROQ_API_KEY.
              When two keys are provided a MultiKeyGroqClient is returned,
              giving 2x effective rate limit with automatic failover.
+  gemini -- Google Gemini. Uses RAG_GEMINI_API_KEY (falls back to
+             GEMINI_API_KEY). Model set via RAG_GEMINI_MODEL or LLM_MODEL.
   ollama -- Local Ollama server (RAG_OLLAMA_BASE_URL required).
   grok   -- xAI Grok (grok.com) API.
 """
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 from rag.config import settings
 from rag.llm.base import BaseLLM
+from rag.llm.gemini_client import GeminiClient
 from rag.llm.grok_client import GrokClient
 from rag.llm.groq_client import GroqClient
 from rag.llm.multi_key_client import MultiKeyGroqClient
@@ -51,6 +54,9 @@ class LLMFactory:
             case "groq":
                 return LLMFactory._create_groq()
 
+            case "gemini":
+                return LLMFactory._create_gemini()
+
             case "ollama":
                 return OllamaClient()
 
@@ -63,7 +69,7 @@ class LLMFactory:
             case _:
                 raise ValueError(
                     f"Unsupported LLM provider: '{provider}'. "
-                    f"Supported: groq, ollama, grok."
+                    f"Supported: groq, gemini, ollama, grok."
                 )
 
     @staticmethod
@@ -121,3 +127,42 @@ class LLMFactory:
             model,
         )
         return MultiKeyGroqClient(api_keys=keys, model_name=model)
+
+    @staticmethod
+    def _create_gemini() -> BaseLLM:
+        """
+        Create a Gemini client using the configured API key and model.
+
+        Key resolution order:
+          1. RAG_GEMINI_API_KEY  (RAG-specific key)
+          2. GEMINI_API_KEY      (main app key — reused if no RAG key set)
+
+        Model resolution order:
+          1. RAG_GEMINI_MODEL
+          2. LLM_MODEL (shared with main app)
+          3. Default: gemini-1.5-flash
+
+        Returns
+        -------
+        GeminiClient
+
+        Raises
+        ------
+        ValueError
+            If no Gemini API key is configured.
+        """
+        from rag.utils import get_logger
+        api_key = settings.gemini_api_key
+        model = settings.gemini_model
+
+        if not api_key:
+            raise ValueError(
+                "Gemini API key is not configured for the RAG module. "
+                "Set GEMINI_API_KEY (shared with main app) or "
+                "RAG_GEMINI_API_KEY (RAG-specific) in your .env file."
+            )
+
+        get_logger(__name__).info(
+            "LLMFactory: Gemini mode (model='%s').", model
+        )
+        return GeminiClient(api_key=api_key, model_name=model)

@@ -20,7 +20,7 @@ from rag.indexing.bootstrap import BootstrapIndexer
 from rag.indexing.invalidation import IndexInvalidator
 from rag.parsing.dependency_graph import DependencyGraphUpdater, GraphPersistence
 from rag.retrieval.keyword_store import KeywordStore
-from rag.retrieval.vector_store import VectorStore
+from rag.retrieval.vector_store_factory import get_vector_store
 from rag.utils import get_logger
 from rag.utils.file_loader import load_text_file
 
@@ -37,7 +37,7 @@ class IncrementalIndexer:
         repository_path: str,
         repository_name: str,
         commit_sha: str,
-        vector_store: Optional[VectorStore] = None,
+        vector_store=None,
         keyword_store: Optional[KeywordStore] = None,
         chunker: Optional[Chunker] = None,
         embedder: Optional[Embedder] = None,
@@ -46,7 +46,7 @@ class IncrementalIndexer:
         self.repository_name = repository_name
         self.commit_sha = commit_sha
 
-        self.vector_store = vector_store or VectorStore(repository=repository_name)
+        self.vector_store = vector_store or get_vector_store(repository=repository_name)
         self.keyword_store = keyword_store or KeywordStore(repository=repository_name)
         self.chunker = chunker or Chunker()
         self.embedder = embedder or Embedder()
@@ -402,9 +402,38 @@ class IncrementalIndexer:
     def refresh_indexes(self) -> None:
         """
         Saves indexing stores to disk with transaction support.
+
+        For Pinecone: vectors are already in the cloud; only the sidecar,
+        BM25, and dependency graph need saving locally.
+        For FAISS: the full transactional file-backup logic runs.
         """
         persistence = GraphPersistence()
+        is_pinecone = settings.vector_store_backend.strip().lower() == "pinecone"
 
+        if is_pinecone:
+            try:
+                self.vector_store.save()   # sidecar with full chunk content
+                self.keyword_store.save()
+
+                if hasattr(self, "_graph_to_persist") and self._graph_to_persist:
+                    persistence.save(self._graph_to_persist)
+
+                # Write embedding model info
+                info = {
+                    "model_name": self.embedder.model.model_name(),
+                    "model_version": self.embedder.model.model_version(),
+                }
+                self._model_info_path().write_text(
+                    json.dumps(info, indent=2), encoding="utf-8"
+                )
+            except Exception as e:
+                logger.error(
+                    "Failed to refresh Pinecone indexes. Error: %s", e
+                )
+                raise RuntimeError(f"Incremental Pinecone refresh failed: {e}") from e
+            return
+
+        # FAISS backend — transactional file backup
         paths_to_backup = [
             self.vector_store.index_path,
             self.vector_store.metadata_path,

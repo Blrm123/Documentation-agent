@@ -113,18 +113,17 @@ class ValidationAgent:
 
         docs = shared_memory.documentation.all_documents()
         if not docs:
-            # No file docs yet (e.g. push had no changed files) — pass with warning
             report = ValidationReport(
-                validation_status="PASSED_WITH_WARNINGS",
-                quality_score=100.0,
-                warnings=["No file documents were generated (no added/modified files in push)"],
+                validation_status="FAILED",
+                quality_score=0.0,
+                errors=["No documents were generated in shared memory"],
                 timestamp=_now(),
             )
             shared_memory.validation = report
             return AgentResult(
                 success=True,
-                message="Validation completed: PASSED_WITH_WARNINGS (no file docs)",
-                warnings=["No file documents found in shared memory"],
+                message="Validation completed: FAILED (no documents in shared memory)",
+                errors=["No documents found in shared memory"],
             )
 
         # 1 — Rule-based structural validation (no LLM needed)
@@ -228,8 +227,17 @@ class ValidationAgent:
             return result
 
         # Expected sections
-        for section in FILE_DOC_EXPECTED_SECTIONS:
+        is_file_doc = file_path.startswith("files/") or "/" in file_path
+        if is_file_doc:
+            expected = FILE_DOC_EXPECTED_SECTIONS
+        else:
+            expected = ["## Overview"]
+
+        for section in expected:
             if section.lower() not in content.lower():
+                # If ## Overview missing but has any ## section, don't penalize top-level docs
+                if not is_file_doc and "## " in content:
+                    continue
                 missing.append(f"{file_path}: Missing section '{section}'")
 
         # Balanced code fences
